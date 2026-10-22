@@ -1,0 +1,2 @@
+/* 自動生成: scripts/localizations.py から作る。直接は編集しない */
+"NSAudioCaptureUsageDescription" = "Used to receive audio played by other apps, apply a fade around pauses, resumes and seeks, and play it back. Your audio is never stored or sent anywhere.";

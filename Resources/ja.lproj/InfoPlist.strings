@@ -1,0 +1,2 @@
+/* 自動生成: scripts/localizations.py から作る。直接は編集しない */
+"NSAudioCaptureUsageDescription" = "ほかのアプリの再生音を受け取り、一時停止・再開・シークの前後にフェードを掛けて出力するために使います。音声は保存も送信もしません。";

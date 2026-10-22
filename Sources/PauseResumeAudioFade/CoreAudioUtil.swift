@@ -5,7 +5,7 @@ import Foundation
 struct CoreAudioError: Error, CustomStringConvertible {
     let operation: String
     let status: OSStatus
-    var description: String { "\(operation) 失敗 (OSStatus \(status))" }
+    var description: String { L("%@ failed (OSStatus %d)", operation, Int(status)) }
 }
 
 enum CoreAudioUtil {
@@ -50,7 +50,7 @@ enum CoreAudioUtil {
     }
 
     static func deviceName(_ device: AudioObjectID) -> String {
-        (try? getString(device, kAudioObjectPropertyName)) ?? "不明なデバイス"
+        (try? getString(device, kAudioObjectPropertyName)) ?? L("Unknown device")
     }
 
     static func nominalSampleRate(_ device: AudioObjectID) -> Double {

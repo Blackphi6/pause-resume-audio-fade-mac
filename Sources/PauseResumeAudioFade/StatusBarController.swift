@@ -63,18 +63,18 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         menu.addItem(label(state.statusLine))
         if let detail = state.detailLine { menu.addItem(label(detail)) }
         if state.permissionDenied {
-            menu.addItem(action("システム音声の録音を許可…", checked: false) { [weak self] in self?.onOpenPermissionSettings() })
+            menu.addItem(action(L("Allow system audio recording…"), checked: false) { [weak self] in self?.onOpenPermissionSettings() })
         }
         menu.addItem(.separator())
 
-        menu.addItem(action("有効にする", checked: preferences.enabled) { [weak self] in
+        menu.addItem(action(L("Enable"), checked: preferences.enabled) { [weak self] in
             guard let self else { return }
             self.onToggleEnabled(!self.preferences.enabled)
         })
         menu.addItem(.separator())
 
-        let fadeOut = NSMenuItem(title: "フェードアウト（一時停止）", action: nil, keyEquivalent: "")
-        fadeOut.toolTip = "一時停止は横取りできないため、出力を少し遅らせて停止の直前をさかのぼってフェードします。長いほど滑らかですが、映像との音ズレが増えます。"
+        let fadeOut = NSMenuItem(title: L("Fade out (pause)"), action: nil, keyEquivalent: "")
+        fadeOut.toolTip = L("Fade-out tooltip")
         let fadeOutMenu = NSMenu()
         for mode in FadeOutMode.allCases {
             fadeOutMenu.addItem(action(mode.title, checked: preferences.fadeOutMode == mode) { [weak self] in
@@ -84,16 +84,16 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         fadeOut.submenu = fadeOutMenu
         menu.addItem(fadeOut)
 
-        menu.addItem(action("再開時にフェードイン", checked: preferences.fadeInEnabled) { [weak self] in
+        menu.addItem(action(L("Fade in on resume"), checked: preferences.fadeInEnabled) { [weak self] in
             guard let self else { return }
             self.onToggleFadeIn(!self.preferences.fadeInEnabled)
         })
-        menu.addItem(action("シーク時にフェードイン", checked: preferences.seekFadeInEnabled) { [weak self] in
+        menu.addItem(action(L("Fade in on seek"), checked: preferences.seekFadeInEnabled) { [weak self] in
             guard let self else { return }
             self.onToggleSeekFadeIn(!self.preferences.seekFadeInEnabled)
         })
 
-        let fadeIn = NSMenuItem(title: "フェードインの長さ", action: nil, keyEquivalent: "")
+        let fadeIn = NSMenuItem(title: L("Fade-in length"), action: nil, keyEquivalent: "")
         let fadeInMenu = NSMenu()
         for ms in Preferences.fadeInChoicesMs {
             fadeInMenu.addItem(action("\(ms) ms", checked: preferences.fadeInMs == ms) { [weak self] in
@@ -103,30 +103,30 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         fadeIn.submenu = fadeInMenu
         menu.addItem(fadeIn)
 
-        let gentle = action("読み上げ音声など滑らかな音にはフェードしない", checked: preferences.skipGentleEdges) { [weak self] in
+        let gentle = action(L("Don't fade smooth sounds such as speech synthesis"), checked: preferences.skipGentleEdges) { [weak self] in
             guard let self else { return }
             self.onToggleSkipGentleEdges(!self.preferences.skipGentleEdges)
         }
-        gentle.toolTip = "音声合成や曲の頭・終わりのように、ほぼ無音から始まって、ほぼ無音で終わる音には、フェードを掛けません。文頭や語尾が弱くなって聞き取りづらくなるのを防ぎます。動画の一時停止・再開には、これまでどおり掛かります。"
+        gentle.toolTip = L("Smooth-sounds tooltip")
         menu.addItem(gentle)
 
-        let bypass = action("通話中はフェードしない", checked: preferences.bypassDuringCalls) { [weak self] in
+        let bypass = action(L("Don't fade during calls"), checked: preferences.bypassDuringCalls) { [weak self] in
             guard let self else { return }
             self.onToggleBypassDuringCalls(!self.preferences.bypassDuringCalls)
         }
-        bypass.toolTip = "マイクが使われている間は、フェードも音の遅延も止めて、通話の音をそのまま通します。会話の合間の無音を一時停止と間違えないための設定です。"
+        bypass.toolTip = L("Calls tooltip")
         menu.addItem(bypass)
         menu.addItem(.separator())
 
-        let login = action("ログイン時に起動", checked: state.loginItemEnabled) { [weak self] in
+        let login = action(L("Launch at login"), checked: state.loginItemEnabled) { [weak self] in
             self?.onToggleLoginItem(!state.loginItemEnabled)
         }
         if let note = state.loginItemNote { login.toolTip = note }
         menu.addItem(login)
         menu.addItem(.separator())
 
-        menu.addItem(label("バージョン \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?")"))
-        menu.addItem(action("終了", checked: false) { [weak self] in self?.onQuit() })
+        menu.addItem(label(L("Version %@", Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?")))
+        menu.addItem(action(L("Quit"), checked: false) { [weak self] in self?.onQuit() })
     }
 
     private func label(_ title: String) -> NSMenuItem {

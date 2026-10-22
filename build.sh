@@ -18,6 +18,8 @@ cp "$BIN" "$APP/Contents/MacOS/${APP_NAME}"
 cp Info.plist "$APP/Contents/Info.plist"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 cp Resources/MenuBarIcon.png "$APP/Contents/Resources/MenuBarIcon.png"
+# 4 言語の文字列（en / ja / zh-Hans / zh-Hant）。scripts/localizations.py で作る
+cp -R Resources/*.lproj "$APP/Contents/Resources/"
 
 # ad-hoc 署名。識別子を固定して、再ビルドしても TCC の対象アプリとして同じ名前で扱われるようにする
 codesign --force --sign - --identifier "$BUNDLE_ID" "$APP"

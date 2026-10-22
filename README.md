@@ -80,6 +80,12 @@ Dock には出ず、メニューバーの波形アイコンから操作します
   通話以外でマイクを使うアプリ（音声入力・録音など）の間も、フェードは止まります。
 - **ログイン時に起動**
 
+## 対応言語
+
+メニューと権限ダイアログは、macOS の言語設定に合わせて、**English / 日本語 / 简体中文 / 繁體中文**で表示されます
+（それ以外の言語は English）。翻訳は `scripts/localizations.py` が元データで、
+`python3 scripts/localizations.py` で `Resources/*.lproj` を作り直し、`--check` で書式の一致を検証します。
+
 ## テスト
 
 ```bash

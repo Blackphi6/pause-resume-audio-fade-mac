@@ -17,11 +17,11 @@ enum FadeOutMode: Int, CaseIterable {
 
     var title: String {
         switch self {
-        case .off: return "オフ（遅延なし）"
-        case .short: return "短い（約\(fadeMs)ms・遅延\(rawValue)ms）"
-        case .standard: return "標準（約\(fadeMs)ms・遅延\(rawValue)ms）"
-        case .long: return "ゆっくり（約\(fadeMs)ms・遅延\(rawValue)ms）"
-        case .music: return "音楽向け（約\(fadeMs)ms・遅延\(rawValue)ms）"
+        case .off: return L("Off (no delay)")
+        case .short: return L("Short (about %dms, %dms delay)", fadeMs, rawValue)
+        case .standard: return L("Standard (about %dms, %dms delay)", fadeMs, rawValue)
+        case .long: return L("Slow (about %dms, %dms delay)", fadeMs, rawValue)
+        case .music: return L("Music (about %dms, %dms delay)", fadeMs, rawValue)
         }
     }
 }

@@ -23,8 +23,8 @@ final class AudioTapEngine {
 
         var description: String {
             switch self {
-            case .noOutputDevice: return "出力デバイスが見つかりません"
-            case .unsupportedFormat(let s): return "未対応の音声フォーマット: \(s)"
+            case .noOutputDevice: return L("No output device found")
+            case .unsupportedFormat(let s): return L("Unsupported audio format: %@", s)
             case .core(let e): return e.description
             }
         }
@@ -99,7 +99,7 @@ final class AudioTapEngine {
         description.isPrivate = true
 
         var status = AudioHardwareCreateProcessTap(description, &tapID)
-        guard status == noErr else { throw EngineError.core(CoreAudioError(operation: "プロセスタップ作成", status: status)) }
+        guard status == noErr else { throw EngineError.core(CoreAudioError(operation: L("Create process tap"), status: status)) }
 
         let format = try wrap {
             try CoreAudioUtil.get(self.tapID, kAudioTapPropertyFormat, default: AudioStreamBasicDescription())
@@ -125,7 +125,7 @@ final class AudioTapEngine {
             ]],
         ]
         status = AudioHardwareCreateAggregateDevice(aggregate as CFDictionary, &aggregateID)
-        guard status == noErr else { throw EngineError.core(CoreAudioError(operation: "集約デバイス作成", status: status)) }
+        guard status == noErr else { throw EngineError.core(CoreAudioError(operation: L("Create aggregate device"), status: status)) }
 
         let sampleRate = CoreAudioUtil.nominalSampleRate(aggregateID)
         let processor = FadeProcessor(sampleRate: sampleRate, channels: tapChannels, settings: settings)
@@ -135,10 +135,10 @@ final class AudioTapEngine {
         status = AudioDeviceCreateIOProcIDWithBlock(&procID, aggregateID, ioQueue) { [unowned self] _, inData, _, outData, _ in
             self.render(inData: inData, outData: outData)
         }
-        guard status == noErr else { throw EngineError.core(CoreAudioError(operation: "IOProc作成", status: status)) }
+        guard status == noErr else { throw EngineError.core(CoreAudioError(operation: L("Create IOProc"), status: status)) }
 
         status = AudioDeviceStart(aggregateID, procID)
-        guard status == noErr else { throw EngineError.core(CoreAudioError(operation: "デバイス開始", status: status)) }
+        guard status == noErr else { throw EngineError.core(CoreAudioError(operation: L("Start device"), status: status)) }
 
         info = RunningInfo(
             deviceName: CoreAudioUtil.deviceName(outDevice),
@@ -182,7 +182,7 @@ final class AudioTapEngine {
         bootstrap.isPrivate = true
         var tap = AudioObjectID(kAudioObjectUnknown)
         var status = AudioHardwareCreateProcessTap(bootstrap, &tap)
-        guard status == noErr else { throw EngineError.core(CoreAudioError(operation: "初期化タップ作成", status: status)) }
+        guard status == noErr else { throw EngineError.core(CoreAudioError(operation: L("Create bootstrap tap"), status: status)) }
         defer { AudioHardwareDestroyProcessTap(tap) }
 
         let outUID = try wrap { try CoreAudioUtil.deviceUID(try CoreAudioUtil.defaultOutputDevice()) }
@@ -199,12 +199,12 @@ final class AudioTapEngine {
             ]],
         ]
         status = AudioHardwareCreateAggregateDevice(dict as CFDictionary, &agg)
-        guard status == noErr else { throw EngineError.core(CoreAudioError(operation: "初期化集約デバイス作成", status: status)) }
+        guard status == noErr else { throw EngineError.core(CoreAudioError(operation: L("Create bootstrap aggregate device"), status: status)) }
         defer { AudioHardwareDestroyAggregateDevice(agg) }
 
         var proc: AudioDeviceIOProcID?
         status = AudioDeviceCreateIOProcIDWithBlock(&proc, agg, ioQueue) { _, _, _, _, _ in }
-        guard status == noErr else { throw EngineError.core(CoreAudioError(operation: "初期化IOProc作成", status: status)) }
+        guard status == noErr else { throw EngineError.core(CoreAudioError(operation: L("Create bootstrap IOProc"), status: status)) }
         AudioDeviceStart(agg, proc)
         defer {
             if let proc { AudioDeviceStop(agg, proc); AudioDeviceDestroyIOProcID(agg, proc) }
@@ -215,7 +215,7 @@ final class AudioTapEngine {
             if object != kAudioObjectUnknown { return object }
             Thread.sleep(forTimeInterval: 0.02)
         }
-        throw EngineError.core(CoreAudioError(operation: "自プロセスの登録待ち", status: kAudioHardwareBadObjectError))
+        throw EngineError.core(CoreAudioError(operation: L("Wait for own process registration"), status: kAudioHardwareBadObjectError))
     }
 
     private func wrap<T>(_ body: () throws -> T) throws -> T {

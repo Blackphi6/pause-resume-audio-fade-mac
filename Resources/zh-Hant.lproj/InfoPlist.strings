@@ -1,0 +1,2 @@
+/* 自動生成: scripts/localizations.py から作る。直接は編集しない */
+"NSAudioCaptureUsageDescription" = "用於接收其他應用程式播放的聲音，在暫停、恢復、跳轉前後加入淡入淡出後輸出。不會儲存或傳送任何音訊。";

@@ -151,7 +151,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if enable { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
             loginItemNote = nil
         } catch {
-            loginItemNote = "ログイン項目を変更できませんでした: \(error.localizedDescription)"
+            loginItemNote = L("Couldn't change the login item: %@", error.localizedDescription)
         }
     }
 
@@ -160,18 +160,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         var status: String
         var detail: String?
         if !preferences.enabled {
-            status = "停止中（無効）"
+            status = L("Stopped (disabled)")
         } else if permission == .denied {
-            status = "システム音声の録音が許可されていません"
+            status = L("System audio recording is not allowed")
         } else if callGate.isHeld {
-            status = "通話中のため一時停止（フェードなし）"
+            status = L("Paused during a call (no fading)")
         } else if let error = lastError {
-            status = "エラー: \(error)"
+            status = L("Error: %@", "\(error)")
         } else if let info = engine.info {
-            status = "稼働中"
-            detail = "出力: \(info.deviceName)（遅延 \(Int(info.latencyMs.rounded())) ms）"
+            status = L("Running")
+            detail = L("Output: %@ (latency %d ms)", info.deviceName, Int(info.latencyMs.rounded()))
         } else {
-            status = "起動中…"
+            status = L("Starting…")
         }
         if let note = loginItemNote { detail = note }
         return StatusBarController.Snapshot(
@@ -179,6 +179,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             detailLine: detail,
             permissionDenied: permission == .denied,
             loginItemEnabled: SMAppService.mainApp.status == .enabled,
-            loginItemNote: loginItemNote ?? (SMAppService.mainApp.status == .requiresApproval ? "システム設定 > 一般 > ログイン項目 で許可が必要です" : nil))
+            loginItemNote: loginItemNote ?? (SMAppService.mainApp.status == .requiresApproval ? L("Approval needed in System Settings > General > Login Items") : nil))
     }
 }

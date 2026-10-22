@@ -116,7 +116,7 @@ if #available(macOS 14.2, *), CommandLine.arguments.count >= 2, CommandLine.argu
     let bar = StatusBarController(preferences: prefs)
     var calls: [String] = []
     bar.snapshot = {
-        .init(statusLine: "稼働中", detailLine: "出力: テスト（遅延 100 ms）", permissionDenied: false, loginItemEnabled: false, loginItemNote: nil)
+        .init(statusLine: L("Running"), detailLine: L("Output: %@ (latency %d ms)", "Test", 100), permissionDenied: false, loginItemEnabled: false, loginItemNote: nil)
     }
     bar.onSelectFadeOutMode = { prefs.fadeOutMode = $0; calls.append("fadeOutMode=\($0.rawValue)") }
     bar.onToggleSeekFadeIn = { prefs.seekFadeInEnabled = $0; calls.append("seekFadeIn=\($0)") }
@@ -139,7 +139,7 @@ if #available(macOS 14.2, *), CommandLine.arguments.count >= 2, CommandLine.argu
     guard let menu = bar.menu else { print("メニューなし"); exit(1) }
     menu.delegate?.menuWillOpen?(menu)
     dump(menu)
-    for title in ["短い", "シーク時にフェードイン", "600 ms", "有効にする"] {
+    for title in [FadeOutMode.short.title, L("Fade in on seek"), "600 ms", L("Enable")] {
         if let item = find(menu, title), let index = Optional(item.menu!.index(of: item)) {
             item.menu!.performActionForItem(at: index)
         } else { print("項目が見つかりません: \(title)") }
