@@ -1,0 +1,82 @@
+import Foundation
+
+/// 入力の大きさを測り、出力に掛けるデジタルゲインと上限抑えで聞こえる大きさをそろえる。
+/// 出力が delay 秒遅れる前提で、下げるのはすぐ、上げるのは遅延の中の大きい音が鳴り終わってから。
+/// オーディオスレッドから呼ぶため、process 内ではメモリ確保もロックもしない。
+public final class AutoGain {
+    public private(set) var gainDB = 0.0
+    public var inputLUFS: Double? { meter.lufs }
+
+    private let meter: LoudnessMeter
+    private let reference = -18.0
+    private let maxBoost = 45.0          // -60 LUFS 前後の動画まで持ち上げる
+    private let maxCut = -30.0
+    private let unconfirmedBoost = 12.0  // 聞き始めの 1 秒はここまで
+    private let burst = 25.0             // 補正後にこれだけ基準を超える区間があれば、平均を待たず下げる
+    private let ceiling: Float = 0.891   // -1 dBFS
+    private let release: Float
+    private var applied: Float = 1       // 直前のバッファ末尾の倍率
+    private var limiter: Float = 1
+
+    // 直近 holdFrames ぶんの「希望ゲイン」。最小値を使う
+    private let holdFrames: Int
+    private let capacity = 2048          // 64 フレームのバッファでも 2.7 秒ぶん
+    private let history: UnsafeMutablePointer<(gain: Double, frames: Int)>
+    private var newest = 0, stored = 0
+
+    public init(sampleRate: Double, delay: Double = 0) {
+        meter = LoudnessMeter(sampleRate: sampleRate)
+        release = Float(1 - exp(-1 / (0.2 * sampleRate)))
+        holdFrames = Int(sampleRate * delay)
+        history = UnsafeMutablePointer.allocate(capacity: capacity)
+        history.initialize(repeating: (0, 0), count: capacity)
+    }
+
+    deinit { history.deallocate() }
+
+    /// ステレオ・インターリーブ。input は測定用（遅延前）、output はその場で書き換える
+    public func process(input: UnsafePointer<Float>, output: UnsafeMutablePointer<Float>, frameCount: Int) {
+        guard frameCount > 0 else { return }
+        for f in 0..<frameCount { meter.add(input[f * 2], input[f * 2 + 1]) }
+        gainDB = held(wanted(), frameCount: frameCount)
+
+        let target = Float(pow(10, gainDB / 20))
+        let step = (target - applied) / Float(frameCount)
+        for f in 0..<frameCount {
+            let gain = applied + step * Float(f + 1)
+            let peak = max(abs(output[f * 2]), abs(output[f * 2 + 1])) * gain
+            // ponytail: 先読みなしの瞬時リミッタ。歪みが気になれば先読みを足す
+            limiter += (1 - limiter) * release
+            if peak * limiter > ceiling { limiter = ceiling / peak }
+            output[f * 2] *= gain * limiter
+            output[f * 2 + 1] *= gain * limiter
+        }
+        applied = target
+    }
+
+    private func wanted() -> Double {
+        var gain = meter.lufs.map { min(max(reference - $0, maxCut), maxBoost) } ?? 0
+        // 停止中と測り直し中は持ち上げない。次が大きい音でも持ち上げたまま鳴らさないため
+        if !meter.settled || meter.silentSeconds >= LoudnessMeter.gapSeconds - 0.025 { gain = min(gain, 0) }
+        if !meter.confirmed { gain = min(gain, unconfirmedBoost) }
+        if meter.latest + gain > reference + burst { gain = max(reference - meter.latest, maxCut) }
+        return gain
+    }
+
+    private func held(_ gain: Double, frameCount: Int) -> Double {
+        newest = (newest + 1) % capacity
+        history[newest] = (gain, frameCount)
+        stored = min(stored + 1, capacity)
+
+        var lowest = gain
+        var age = 0
+        var index = newest
+        for _ in 1..<max(stored, 1) {
+            age += history[index].frames
+            if age > holdFrames { break }
+            index = (index + capacity - 1) % capacity
+            lowest = min(lowest, history[index].gain)
+        }
+        return lowest
+    }
+}

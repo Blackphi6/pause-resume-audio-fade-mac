@@ -65,6 +65,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusBar.onToggleLoginItem = { [unowned self] in setLoginItem($0) }
         statusBar.onOpenPermissionSettings = { NSWorkspace.shared.open(AudioCapturePermission.settingsURL) }
         statusBar.onQuit = { NSApp.terminate(nil) }
+        statusBar.onToggleAutoVolume = { [unowned self] in preferences.autoVolume = $0; scheduleRestart(after: 0.2) }
+        statusBar.liveDetail = { [unowned self] in levelText }
         _ = statusBar
 
         deviceWatcher = DeviceWatcher { [weak self] in self?.scheduleRestart(after: 0.5) }
@@ -135,8 +137,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
         do {
-            try engine.start(settings: preferences.fadeSettings,
-                             keepAlive: (preferences.keepAliveHz, preferences.keepAliveDB))
+            var settings = preferences.fadeSettings
+            // 大きい音が鳴る前に測り終えるため、音量調整中は遅延を 350ms 以上にする
+            if preferences.autoVolume {
+                settings.lookaheadMs = max(settings.lookaheadMs, FadeOutMode.music.lookaheadMs)
+            }
+            try engine.start(settings: settings,
+                             keepAlive: (preferences.keepAliveHz, preferences.keepAliveDB),
+                             levels: preferences.autoVolume)
             lastError = nil
             deviceWatcher?.watchCurrentDevice()
         } catch {
@@ -153,6 +161,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } catch {
             loginItemNote = L("Couldn't change the login item: %@", error.localizedDescription)
         }
+    }
+
+    private var levelText: String? {
+        guard let auto = engine.autoGain else { return nil }
+        guard let lufs = auto.inputLUFS else { return L("Waiting for audio") }
+        return L("Input %d LUFS / correction %@ dB", Int(lufs.rounded()), String(format: "%+.0f", auto.gainDB))
     }
 
     private func makeSnapshot() -> StatusBarController.Snapshot {
@@ -173,6 +187,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } else {
             status = L("Starting…")
         }
+        if let text = levelText { detail = text }
         if let note = loginItemNote { detail = note }
         return StatusBarController.Snapshot(
             statusLine: status,

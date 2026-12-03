@@ -11,6 +11,10 @@
 "Don't fade during calls" = "Don't fade during calls";
 "Calls tooltip" = "While the microphone is in use, fading and the audio delay are switched off and call audio passes through untouched. This keeps pauses between sentences from being mistaken for a pause.";
 "Launch at login" = "Launch at login";
+"Match loudness automatically" = "Match loudness automatically";
+"Loudness tooltip" = "Plays every source at a similar loudness without moving the system volume. The audio delay becomes at least 350 ms while this is on.";
+"Waiting for audio" = "Waiting for audio";
+"Input %d LUFS / correction %@ dB" = "Input %d LUFS / correction %@ dB";
 "Version %@" = "Version %@";
 "Quit" = "Quit";
 "Off (no delay)" = "Off (no delay)";

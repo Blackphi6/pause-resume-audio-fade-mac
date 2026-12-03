@@ -15,6 +15,11 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         Snapshot(statusLine: "", detailLine: nil, permissionDenied: false, loginItemEnabled: false, loginItemNote: nil)
     }
     var onToggleEnabled: (Bool) -> Void = { _ in }
+    var onToggleAutoVolume: (Bool) -> Void = { _ in }
+    /// メニューを開いている間に書き換え続ける 2 行目（入力と補正の値）
+    var liveDetail: () -> String? = { nil }
+    private var detailItem: NSMenuItem?
+    private var liveTimer: Timer?
     var onSelectFadeOutMode: (FadeOutMode) -> Void = { _ in }
     var onToggleFadeIn: (Bool) -> Void = { _ in }
     var onToggleSeekFadeIn: (Bool) -> Void = { _ in }
@@ -53,6 +58,18 @@ final class StatusBarController: NSObject, NSMenuDelegate {
 
     func menuWillOpen(_ menu: NSMenu) {
         rebuild(menu)
+        // メニュー表示中は通常のタイマーが止まるので common モードに登録する
+        let timer = Timer(timeInterval: 0.2, repeats: true) { [weak self] _ in
+            guard let self, let text = self.liveDetail() else { return }
+            self.detailItem?.title = text
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        liveTimer = timer
+    }
+
+    func menuDidClose(_ menu: NSMenu) {
+        liveTimer?.invalidate()
+        liveTimer = nil
     }
 
     private func rebuild(_ menu: NSMenu) {
@@ -61,7 +78,8 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         let state = snapshot()
 
         menu.addItem(label(state.statusLine))
-        if let detail = state.detailLine { menu.addItem(label(detail)) }
+        detailItem = state.detailLine.map(label)
+        if let detailItem { menu.addItem(detailItem) }
         if state.permissionDenied {
             menu.addItem(action(L("Allow system audio recording…"), checked: false) { [weak self] in self?.onOpenPermissionSettings() })
         }
@@ -116,6 +134,14 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         }
         bypass.toolTip = L("Calls tooltip")
         menu.addItem(bypass)
+        menu.addItem(.separator())
+
+        let auto = action(L("Match loudness automatically"), checked: preferences.autoVolume) { [weak self] in
+            guard let self else { return }
+            self.onToggleAutoVolume(!self.preferences.autoVolume)
+        }
+        auto.toolTip = L("Loudness tooltip")
+        menu.addItem(auto)
         menu.addItem(.separator())
 
         let login = action(L("Launch at login"), checked: state.loginItemEnabled) { [weak self] in

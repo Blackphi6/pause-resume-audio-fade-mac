@@ -78,6 +78,12 @@ final class Preferences {
         set { defaults.set(newValue, forKey: Key.bypassDuringCalls) }
     }
 
+    /// どの音も同じ大きさにそろえる。既定は無効（有効にすると遅延が 350ms 以上になる）
+    var autoVolume: Bool {
+        get { defaults.bool(forKey: "autoVolume") }
+        set { defaults.set(newValue, forKey: "autoVolume") }
+    }
+
     var enabled: Bool {
         get { defaults.bool(forKey: Key.enabled) }
         set { defaults.set(newValue, forKey: Key.enabled) }

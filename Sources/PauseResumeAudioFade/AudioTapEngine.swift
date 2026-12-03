@@ -38,6 +38,7 @@ final class AudioTapEngine {
     private let ioQueue = DispatchQueue(label: "pauseresume.io", qos: .userInteractive)
 
     private(set) var info: RunningInfo?
+    private(set) var autoGain: AutoGain?
     var isRunning: Bool { info != nil }
 
     // オーディオスレッドが更新し、メインスレッドが表示用に読む。ずれても実害がないので同期しない
@@ -74,17 +75,19 @@ final class AudioTapEngine {
     }
 
     /// keepAlive: 出力に常時足す聞こえない極低周波（周波数 Hz, レベル dBFS）。実験用で、既定は無効
-    func start(settings: FadeSettings, keepAlive: (hz: Double, db: Double) = (18, -200)) throws {
+    func start(settings: FadeSettings, keepAlive: (hz: Double, db: Double) = (18, -200),
+               levels: Bool = false) throws {
         stop()
         do {
-            try startInternal(settings: settings, keepAlive: keepAlive)
+            try startInternal(settings: settings, keepAlive: keepAlive, levels: levels)
         } catch {
             stop()
             throw error
         }
     }
 
-    private func startInternal(settings: FadeSettings, keepAlive: (hz: Double, db: Double)) throws {
+    private func startInternal(settings: FadeSettings, keepAlive: (hz: Double, db: Double),
+                               levels: Bool) throws {
         let outDevice = try CoreAudioUtil.defaultOutputDevice()
         guard outDevice != kAudioObjectUnknown else { throw EngineError.noOutputDevice }
         let outUID = try wrap { try CoreAudioUtil.deviceUID(outDevice) }
@@ -130,6 +133,9 @@ final class AudioTapEngine {
         let sampleRate = CoreAudioUtil.nominalSampleRate(aggregateID)
         let processor = FadeProcessor(sampleRate: sampleRate, channels: tapChannels, settings: settings)
         self.processor = processor
+        // 余裕の 0.1 秒を足す。長めは上げるのが遅れるだけ、短いと大きく鳴る
+        let delay = Double(processor.latencyFrames) / sampleRate + 0.1
+        autoGain = levels ? AutoGain(sampleRate: sampleRate, delay: delay) : nil
         keepAliveTone = KeepAliveTone(sampleRate: sampleRate, frequency: keepAlive.hz, levelDB: keepAlive.db)
 
         status = AudioDeviceCreateIOProcIDWithBlock(&procID, aggregateID, ioQueue) { [unowned self] _, inData, _, outData, _ in
@@ -163,6 +169,7 @@ final class AudioTapEngine {
         aggregateID = AudioObjectID(kAudioObjectUnknown)
         tapID = AudioObjectID(kAudioObjectUnknown)
         processor = nil
+        autoGain = nil
         info = nil
         inputPeak = 0
         outputPeak = 0
@@ -238,6 +245,8 @@ final class AudioTapEngine {
         inputPeak = peakIn
 
         processor.process(input: inScratch, output: outScratch, frameCount: frames)
+        // 測定はフェード前の入力で行う。出力は先読み分だけ遅れているので、大音量には先に反応できる
+        autoGain?.process(input: inScratch, output: outScratch, frameCount: frames)
         keepAliveTone.mix(into: outScratch, frameCount: frames, channels: tapChannels)
         var peakOut: Float = 0
         for i in 0..<(frames * tapChannels) { peakOut = max(peakOut, abs(outScratch[i])) }
