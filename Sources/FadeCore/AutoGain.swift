@@ -12,7 +12,7 @@ public final class AutoGain {
     private let maxBoost = 45.0          // -60 LUFS 前後の動画まで持ち上げる
     private let maxCut = -30.0
     private let unconfirmedBoost = 12.0  // 聞き始めの 1 秒はここまで
-    private let burst = 25.0             // 補正後にこれだけ基準を超える区間があれば、平均を待たず下げる
+    private let headroom = 6.0           // 小さいほど急な大音量に強いが、抑揚が平らになる
     private let ceiling: Float = 0.891   // -1 dBFS
     private let release: Float
     private var applied: Float = 1       // 直前のバッファ末尾の倍率
@@ -59,7 +59,8 @@ public final class AutoGain {
         // 停止中と測り直し中は持ち上げない。次が大きい音でも持ち上げたまま鳴らさないため
         if !meter.settled || meter.silentSeconds >= LoudnessMeter.gapSeconds - 0.025 { gain = min(gain, 0) }
         if !meter.confirmed { gain = min(gain, unconfirmedBoost) }
-        if meter.latest + gain > reference + burst { gain = max(reference - meter.latest, maxCut) }
+        // どの 50ms も基準 + headroom を超えて鳴らさない。3 秒の平均が追いつく前の大音量をここで抑える
+        gain = min(gain, max(reference + headroom - meter.latest, maxCut))
         return gain
     }
 

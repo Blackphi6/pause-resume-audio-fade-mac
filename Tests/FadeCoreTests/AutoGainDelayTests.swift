@@ -35,12 +35,13 @@ final class AutoGainDelayTests: XCTestCase {
         heard.filter { $0.source == source }.map(\.peak).max()!
     }
 
+    // 上限は基準(-18)+6dB の -12
     func testShortPopInQuietSoundIsNotBoosted() {
-        XCTAssertLessThan(loudest(play([(-60, 5), (-20, 0.1), (-60, 1)]), -20), -15)
+        XCTAssertLessThan(loudest(play([(-60, 5), (-20, 0.1), (-60, 1)]), -20), -11)
     }
 
     func testLoudSoundWithoutGapStartsAlreadyLowered() {
-        XCTAssertLessThan(loudest(play([(-60, 5), (-10, 1)]), -10), -15)
+        XCTAssertLessThan(loudest(play([(-60, 5), (-10, 1)]), -10), -11)
     }
 
     func testQuietSoundIsStillRaised() {
