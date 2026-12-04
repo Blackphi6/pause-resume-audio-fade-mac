@@ -11,7 +11,7 @@
 "Don't fade during calls" = "通話中はフェードしない";
 "Calls tooltip" = "マイクが使われている間は、フェードも音の遅延も止めて、通話の音をそのまま通します。会話の合間の無音を一時停止と間違えないための設定です。";
 "Launch at login" = "ログイン時に起動";
-"Match loudness automatically" = "音量を自動でそろえる";
+"Match loudness automatically" = "音量を自動でそろえる（試験的）";
 "Loudness tooltip" = "Mac の音量を動かさずに、どの音も同じくらいの大きさで鳴らします。有効な間は、音の遅れが 350ms 以上になります。";
 "Waiting for audio" = "音声を待っています";
 "Input %d LUFS / correction %@ dB" = "入力 %d LUFS / 補正 %@ dB";

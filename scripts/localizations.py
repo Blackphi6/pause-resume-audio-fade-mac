@@ -41,7 +41,7 @@ T = {
         "麦克风使用期间，会关闭淡入淡出和声音延迟，通话声音原样通过，避免把说话间隙误认为暂停。",
         "麥克風使用期間，會關閉淡入淡出和聲音延遲，通話聲音原樣通過，避免把說話間隙誤認為暫停。"),
     "Launch at login": ("Launch at login", "ログイン時に起動", "登录时启动", "登入時啟動"),
-    "Match loudness automatically": ("Match loudness automatically", "音量を自動でそろえる", "自动统一音量", "自動統一音量"),
+    "Match loudness automatically": ("Match loudness automatically (Experimental)", "音量を自動でそろえる（試験的）", "自动统一音量（实验性）", "自動統一音量（實驗性）"),
     "Loudness tooltip": (
         "Plays every source at a similar loudness without moving the system volume. The audio delay becomes at least 350 ms while this is on.",
         "Mac の音量を動かさずに、どの音も同じくらいの大きさで鳴らします。有効な間は、音の遅れが 350ms 以上になります。",
