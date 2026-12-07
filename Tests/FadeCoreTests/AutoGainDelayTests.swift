@@ -45,7 +45,7 @@ final class AutoGainDelayTests: XCTestCase {
     }
 
     func testQuietSoundIsStillRaised() {
-        let heard = play([(-10, 3), (-200, 1), (-60, 2)])
+        let heard = play([(-10, 3), (-200, 13), (-60, 20)])
         XCTAssertEqual(heard.last!.peak, -18, accuracy: 1)
     }
 }

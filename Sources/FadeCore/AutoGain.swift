@@ -1,7 +1,7 @@
 import Foundation
 
 /// 入力の大きさを測り、出力に掛けるデジタルゲインと上限抑えで聞こえる大きさをそろえる。
-/// 出力が delay 秒遅れる前提で、下げるのはすぐ、上げるのは遅延の中の大きい音が鳴り終わってから。
+/// 出力が delay 秒遅れる前提で、下げるのはすぐ、上げるのはゆっくり。
 /// オーディオスレッドから呼ぶため、process 内ではメモリ確保もロックもしない。
 public final class AutoGain {
     public private(set) var gainDB = 0.0
@@ -24,7 +24,23 @@ public final class AutoGain {
     private let history: UnsafeMutablePointer<(gain: Double, frames: Int)>
     private var newest = 0, stored = 0
 
+    // 上げるのはゆっくり、下げるのはすぐ。最初の測定だけはそのまま反映する
+    private let riseRate = 3.0           // dB/秒
+    // 直近 12 秒に鳴った一番大きい音。そこから 15LU 以上小さい音は、場面の静かな部分とみなして上げない
+    private let loudBuckets = 120
+    private let loudHistory: UnsafeMutablePointer<Double>
+    private let bucketFrames: Int
+    private var loudBucket = 0, filledFrames = 0
+    private let quietGap = 15.0
+    private var primed = false
+    private var allowed = 0.0            // 測定から決めたゲイン。上げるときだけ制限する
+    private let sampleRate: Double
+
     public init(sampleRate: Double, delay: Double = 0) {
+        self.sampleRate = sampleRate
+        bucketFrames = Int(sampleRate * 0.1)
+        loudHistory = UnsafeMutablePointer.allocate(capacity: loudBuckets)
+        loudHistory.initialize(repeating: -.infinity, count: loudBuckets)
         meter = LoudnessMeter(sampleRate: sampleRate)
         release = Float(1 - exp(-1 / (0.2 * sampleRate)))
         holdFrames = Int(sampleRate * delay)
@@ -32,13 +48,19 @@ public final class AutoGain {
         history.initialize(repeating: (0, 0), count: capacity)
     }
 
-    deinit { history.deallocate() }
+    deinit {
+        history.deallocate()
+        loudHistory.deallocate()
+    }
 
     /// ステレオ・インターリーブ。input は測定用（遅延前）、output はその場で書き換える
     public func process(input: UnsafePointer<Float>, output: UnsafeMutablePointer<Float>, frameCount: Int) {
         guard frameCount > 0 else { return }
         for f in 0..<frameCount { meter.add(input[f * 2], input[f * 2 + 1]) }
-        gainDB = held(wanted(), frameCount: frameCount)
+        allowed = ramped(wanted(), frameCount: frameCount)
+        // どの 50ms も基準 + headroom を超えて鳴らさない。3 秒の平均が追いつく前の大音量をここで抑える。
+        // 上げ幅の制限には含めず、一瞬の物音で下げても戻りは速い
+        gainDB = held(min(allowed, max(reference + headroom - meter.latest, maxCut)), frameCount: frameCount)
 
         let target = Float(pow(10, gainDB / 20))
         let step = (target - applied) / Float(frameCount)
@@ -59,9 +81,29 @@ public final class AutoGain {
         // 停止中と測り直し中は持ち上げない。次が大きい音でも持ち上げたまま鳴らさないため
         if !meter.settled || meter.silentSeconds >= LoudnessMeter.gapSeconds - 0.025 { gain = min(gain, 0) }
         if !meter.confirmed { gain = min(gain, unconfirmedBoost) }
-        // どの 50ms も基準 + headroom を超えて鳴らさない。3 秒の平均が追いつく前の大音量をここで抑える
-        gain = min(gain, max(reference + headroom - meter.latest, maxCut))
         return gain
+    }
+
+    /// 下げるのはそのまま通し、上げるのは毎秒 riseRate dB まで
+    private func ramped(_ gain: Double, frameCount: Int) -> Double {
+        filledFrames += frameCount
+        while filledFrames >= bucketFrames {
+            filledFrames -= bucketFrames
+            loudBucket = (loudBucket + 1) % loudBuckets
+            loudHistory[loudBucket] = -.infinity
+        }
+        if let lufs = meter.lufs, meter.settled, meter.silentSeconds == 0 {
+            loudHistory[loudBucket] = max(loudHistory[loudBucket], lufs)
+            var loudest = -Double.infinity
+            for i in 0..<loudBuckets { loudest = max(loudest, loudHistory[i]) }
+            if lufs < loudest - quietGap { return min(gain, allowed) }
+        }
+        let rate = riseRate
+        if !primed {
+            primed = meter.lufs != nil && meter.settled
+            return gain
+        }
+        return min(gain, allowed + rate * Double(frameCount) / sampleRate)
     }
 
     private func held(_ gain: Double, frameCount: Int) -> Double {

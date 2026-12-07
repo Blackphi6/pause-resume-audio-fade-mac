@@ -36,36 +36,50 @@ final class AutoGainTests: XCTestCase {
         XCTAssertEqual(loud, -18, accuracy: 0.7)
     }
 
-    /// 上げるのも下げるのも、一時停止をはさめば 0.5 秒以内に追いつく
+    /// 上げるのはゆっくり、下げるのはすぐ
     func testBoostAndCutAreBothQuickAfterPause() {
         let auto = AutoGain(sampleRate: fs)
         feed(auto, -10, seconds: 5)
         XCTAssertEqual(auto.gainDB, -8, accuracy: 0.7)
-        feed(auto, -200, seconds: 2)
-        feed(auto, -30, seconds: 0.5)
+        feed(auto, -200, seconds: 14)
+        feed(auto, -30, seconds: 9)
         XCTAssertEqual(auto.gainDB, 12, accuracy: 0.7)
         feed(auto, -200, seconds: 2)
         feed(auto, -10, seconds: 0.5)
         XCTAssertEqual(auto.gainDB, -8, accuracy: 0.7)
     }
 
-    /// 一時停止せずに続けて切り替わっても、数秒で追いつく
+    /// 一時停止せずに切り替わると、上げるのはゆっくり、下げるのはすぐ
     func testSwitchWithoutPauseSettlesWithinSeconds() {
         let auto = AutoGain(sampleRate: fs)
         feed(auto, -10, seconds: 5)
-        feed(auto, -40, seconds: 3.5)
+        feed(auto, -40, seconds: 26)   // 12 秒は上げず、そのあと上げる
         XCTAssertEqual(auto.gainDB, 22, accuracy: 0.7)
         feed(auto, -10, seconds: 0.4)
         XCTAssertEqual(auto.gainDB, -8, accuracy: 1)
     }
 
-    /// 焚き火の動画のような -60 付近より小さい音も測って持ち上げる
-    func testVeryQuietVideoAfterLoudOneIsBoosted() {
+    /// 大きい音のあとの静かな場面（直近 12 秒の最大から 15LU 以上小さい）は持ち上げない
+    func testQuietSceneAfterLoudSoundIsNotBoosted() {
+        let auto = AutoGain(sampleRate: fs)
+        feed(auto, -10, seconds: 5)
+        feed(auto, -45, seconds: 6)
+        XCTAssertLessThanOrEqual(auto.gainDB, 0)
+    }
+
+    /// 環境音だけの動画のように、最初から小さい音は持ち上げる
+    func testQuietVideoFromTheStartIsBoosted() {
+        let auto = AutoGain(sampleRate: fs)
+        feed(auto, -60, seconds: 20)
+        XCTAssertGreaterThan(auto.gainDB, 40)
+    }
+
+    /// 大きい音から 12 秒以上空けば、とても小さい動画も持ち上げる
+    func testVeryQuietVideoLongAfterLoudOneIsBoosted() {
         let auto = AutoGain(sampleRate: fs)
         feed(auto, -8, seconds: 5)
-        XCTAssertLessThan(auto.gainDB, -8)
-        feed(auto, -200, seconds: 2)
-        for _ in 0..<3 {
+        feed(auto, -200, seconds: 14)
+        for _ in 0..<16 {
             feed(auto, -58, seconds: 0.4)
             feed(auto, -66, seconds: 0.6)
         }
@@ -75,7 +89,7 @@ final class AutoGainTests: XCTestCase {
     /// 大きく持ち上げた後に一時停止して大きい音が来ても、持ち上げたまま鳴らさない
     func testNoStaleBoostAfterPause() {
         let auto = AutoGain(sampleRate: fs)
-        feed(auto, -60, seconds: 5)
+        feed(auto, -60, seconds: 15)
         XCTAssertGreaterThan(auto.gainDB, 36)
         feed(auto, -200, seconds: 2)
         XCTAssertLessThanOrEqual(auto.gainDB, 0)
@@ -102,9 +116,9 @@ final class AutoGainTests: XCTestCase {
     func testSpeechDoesNotPump() {
         let auto = AutoGain(sampleRate: fs)
         var seen: [Double] = []
-        for i in 0..<40 {
+        for i in 0..<60 {
             feed(auto, i % 2 == 0 ? -14 : -22, seconds: 0.4)
-            if i >= 20 { seen.append(auto.gainDB) }
+            if i >= 30 { seen.append(auto.gainDB) }
         }
         XCTAssertLessThan(seen.max()! - seen.min()!, 2)
     }
