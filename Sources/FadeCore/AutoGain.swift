@@ -36,6 +36,10 @@ public final class AutoGain {
     private var allowed = 0.0            // 測定から決めたゲイン。上げるときだけ制限する
     private let sampleRate: Double
 
+    /// 下げたゲインを保つ秒数（init の delay に渡す）。出力の遅れ + 0.1 秒より短いと大きい音が下げる前に鳴る。
+    /// 拍や音節の間隔より短いと、打撃音のたびに下げては戻り、高域の多いアタックだけが沈んでこもって聞こえる
+    public static func holdSeconds(latency: Double) -> Double { max(latency + 0.1, 1.5) }
+
     public init(sampleRate: Double, delay: Double = 0) {
         self.sampleRate = sampleRate
         bucketFrames = Int(sampleRate * 0.1)

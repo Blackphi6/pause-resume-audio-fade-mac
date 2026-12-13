@@ -133,8 +133,7 @@ final class AudioTapEngine {
         let sampleRate = CoreAudioUtil.nominalSampleRate(aggregateID)
         let processor = FadeProcessor(sampleRate: sampleRate, channels: tapChannels, settings: settings)
         self.processor = processor
-        // 余裕の 0.1 秒を足す。長めは上げるのが遅れるだけ、短いと大きく鳴る
-        let delay = Double(processor.latencyFrames) / sampleRate + 0.1
+        let delay = AutoGain.holdSeconds(latency: Double(processor.latencyFrames) / sampleRate)
         autoGain = levels ? AutoGain(sampleRate: sampleRate, delay: delay) : nil
         keepAliveTone = KeepAliveTone(sampleRate: sampleRate, frequency: keepAlive.hz, levelDB: keepAlive.db)
 
