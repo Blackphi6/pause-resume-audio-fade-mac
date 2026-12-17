@@ -26,6 +26,9 @@ public final class AutoGain {
     private var lowL: Float = 0, lowR: Float = 0
     private var appliedHigh: Float = 1   // 傾斜時の高域の倍率（applied は低域）
 
+    // 実験: 初期判断。nil なら再生中ずっと追う
+    private var initial: InitialGain?
+
     // 直近 holdFrames ぶんの「希望ゲイン」。最小値を使う
     private let holdFrames: Int
     private let capacity = 2048          // 64 フレームのバッファでも 2.7 秒ぶん
@@ -53,7 +56,8 @@ public final class AutoGain {
         db > 0 ? (db, db * 0.25) : (db * 0.25, db)
     }
 
-    public init(sampleRate: Double, delay: Double = 0, tilt: Bool = false) {
+    public init(sampleRate: Double, delay: Double = 0, tilt: Bool = false, initialLock: Bool = false) {
+        initial = initialLock ? InitialGain(target: reference, range: maxCut...maxBoost) : nil
         self.sampleRate = sampleRate
         self.tilt = tilt
         split = Float(1 - exp(-2 * .pi * AutoGain.tiltSplitHz / sampleRate))
@@ -75,11 +79,19 @@ public final class AutoGain {
     /// ステレオ・インターリーブ。input は測定用（遅延前）、output はその場で書き換える
     public func process(input: UnsafePointer<Float>, output: UnsafeMutablePointer<Float>, frameCount: Int) {
         guard frameCount > 0 else { return }
-        for f in 0..<frameCount { meter.add(input[f * 2], input[f * 2 + 1]) }
-        allowed = ramped(wanted(), frameCount: frameCount)
-        // どの 50ms も基準 + headroom を超えて鳴らさない。3 秒の平均が追いつく前の大音量をここで抑える。
-        // 上げ幅の制限には含めず、一瞬の物音で下げても戻りは速い
-        gainDB = held(min(allowed, max(reference + headroom - meter.latest, maxCut)), frameCount: frameCount)
+        for f in 0..<frameCount {
+            meter.add(input[f * 2], input[f * 2 + 1])
+            initial?.observe(meter)
+        }
+        if initial != nil {
+            // 固定したゲインは場面を追わない。ピークは下の上限抑えだけで守る
+            gainDB = initial!.advance(seconds: Double(frameCount) / sampleRate)
+        } else {
+            allowed = ramped(wanted(), frameCount: frameCount)
+            // どの 50ms も基準 + headroom を超えて鳴らさない。3 秒の平均が追いつく前の大音量をここで抑える。
+            // 上げ幅の制限には含めず、一瞬の物音で下げても戻りは速い
+            gainDB = held(min(allowed, max(reference + headroom - meter.latest, maxCut)), frameCount: frameCount)
+        }
 
         let bands = tilt ? AutoGain.tiltGains(gainDB) : (low: gainDB, high: gainDB)
         let target = Float(pow(10, bands.low / 20))

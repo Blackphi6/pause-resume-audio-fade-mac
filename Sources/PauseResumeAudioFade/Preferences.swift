@@ -89,6 +89,10 @@ final class Preferences {
     /// 設定方法: defaults write io.github.blackphi6.PauseResumeAudioFade loudnessTilt -bool true
     var loudnessTilt: Bool { defaults.bool(forKey: "loudnessTilt") }
 
+    /// 実験用（メニューには出さない）。再生の出だしで音量を判断してゲインを固定する。既定は無効。反映には再起動が要る。
+    /// 設定方法: defaults write io.github.blackphi6.PauseResumeAudioFade initialGainLock -bool true
+    var initialGainLock: Bool { defaults.bool(forKey: "initialGainLock") }
+
     var enabled: Bool {
         get { defaults.bool(forKey: Key.enabled) }
         set { defaults.set(newValue, forKey: Key.enabled) }

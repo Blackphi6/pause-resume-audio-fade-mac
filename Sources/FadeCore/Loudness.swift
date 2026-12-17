@@ -42,6 +42,7 @@ public final class LoudnessMeter {
     public private(set) var lufs: Double?    // nil = まだ音がない
     public private(set) var silentSeconds = 0.0
     public private(set) var latest = -200.0  // 直近 50ms の大きさ。急な大音量の判定に使う
+    private(set) var blocks = 0              // 測り終えた 50ms ブロックの数
     /// 無音明けに測り直した値がそろったか。false の間の lufs は前の音の値
     public private(set) var settled = false
     /// 無音明けから 1 秒ぶんの音を聞いた。出だしが小さいだけの大きい動画を持ち上げきらないための目安
@@ -87,6 +88,7 @@ public final class LoudnessMeter {
         sum = 0
         count = 0
         latest = -0.691 + 10 * log10(power + 1e-20)
+        blocks += 1
         guard latest > silenceGate else {
             silentSeconds += blockSeconds
             return
