@@ -76,10 +76,10 @@ final class AudioTapEngine {
 
     /// keepAlive: 出力に常時足す聞こえない極低周波（周波数 Hz, レベル dBFS）。実験用で、既定は無効
     func start(settings: FadeSettings, keepAlive: (hz: Double, db: Double) = (18, -200),
-               levels: Bool = false) throws {
+               levels: Bool = false, tilt: Bool = false) throws {
         stop()
         do {
-            try startInternal(settings: settings, keepAlive: keepAlive, levels: levels)
+            try startInternal(settings: settings, keepAlive: keepAlive, levels: levels, tilt: tilt)
         } catch {
             stop()
             throw error
@@ -87,7 +87,7 @@ final class AudioTapEngine {
     }
 
     private func startInternal(settings: FadeSettings, keepAlive: (hz: Double, db: Double),
-                               levels: Bool) throws {
+                               levels: Bool, tilt: Bool) throws {
         let outDevice = try CoreAudioUtil.defaultOutputDevice()
         guard outDevice != kAudioObjectUnknown else { throw EngineError.noOutputDevice }
         let outUID = try wrap { try CoreAudioUtil.deviceUID(outDevice) }
@@ -134,7 +134,7 @@ final class AudioTapEngine {
         let processor = FadeProcessor(sampleRate: sampleRate, channels: tapChannels, settings: settings)
         self.processor = processor
         let delay = AutoGain.holdSeconds(latency: Double(processor.latencyFrames) / sampleRate)
-        autoGain = levels ? AutoGain(sampleRate: sampleRate, delay: delay) : nil
+        autoGain = levels ? AutoGain(sampleRate: sampleRate, delay: delay, tilt: tilt) : nil
         keepAliveTone = KeepAliveTone(sampleRate: sampleRate, frequency: keepAlive.hz, levelDB: keepAlive.db)
 
         status = AudioDeviceCreateIOProcIDWithBlock(&procID, aggregateID, ioQueue) { [unowned self] _, inData, _, outData, _ in

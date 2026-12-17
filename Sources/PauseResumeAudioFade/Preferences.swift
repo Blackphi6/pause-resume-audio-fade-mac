@@ -85,6 +85,10 @@ final class Preferences {
         set { defaults.set(newValue, forKey: "autoVolume") }
     }
 
+    /// 実験用（メニューには出さない）。音量の自動調整を帯域で傾ける。既定は無効。反映には再起動が要る。
+    /// 設定方法: defaults write io.github.blackphi6.PauseResumeAudioFade loudnessTilt -bool true
+    var loudnessTilt: Bool { defaults.bool(forKey: "loudnessTilt") }
+
     var enabled: Bool {
         get { defaults.bool(forKey: Key.enabled) }
         set { defaults.set(newValue, forKey: Key.enabled) }

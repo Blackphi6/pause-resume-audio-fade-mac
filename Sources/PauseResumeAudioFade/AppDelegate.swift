@@ -144,7 +144,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             try engine.start(settings: settings,
                              keepAlive: (preferences.keepAliveHz, preferences.keepAliveDB),
-                             levels: preferences.autoVolume)
+                             levels: preferences.autoVolume,
+                             tilt: preferences.loudnessTilt)
             lastError = nil
             deviceWatcher?.watchCurrentDevice()
         } catch {

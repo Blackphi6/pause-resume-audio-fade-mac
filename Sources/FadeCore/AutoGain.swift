@@ -18,6 +18,14 @@ public final class AutoGain {
     private var applied: Float = 1       // 直前のバッファ末尾の倍率
     private var limiter: Float = 1
 
+    // 実験: ラウドネス傾斜。固定の 1 次ローパスで低域と高域に分け、別々のゲインを掛ける
+    private let tilt: Bool
+    // ponytail: 1 次の分割なので |G| が 12dB を超えるほど設計の傾斜から 1dB 以上ずれる。詰めるなら次数を上げる
+    private static let tiltSplitHz = 530.0
+    private let split: Float
+    private var lowL: Float = 0, lowR: Float = 0
+    private var appliedHigh: Float = 1   // 傾斜時の高域の倍率（applied は低域）
+
     // 直近 holdFrames ぶんの「希望ゲイン」。最小値を使う
     private let holdFrames: Int
     private let capacity = 2048          // 64 フレームのバッファでも 2.7 秒ぶん
@@ -40,8 +48,15 @@ public final class AutoGain {
     /// 拍や音節の間隔より短いと、打撃音のたびに下げては戻り、高域の多いアタックだけが沈んでこもって聞こえる
     public static func holdSeconds(latency: Double) -> Double { max(latency + 0.1, 1.5) }
 
-    public init(sampleRate: Double, delay: Double = 0) {
+    /// 全体ゲイン G の帯域配分。上げるときは低域が G で高域が G の 1/4、下げるときは高域が G で低域が G の 1/4
+    public static func tiltGains(_ db: Double) -> (low: Double, high: Double) {
+        db > 0 ? (db, db * 0.25) : (db * 0.25, db)
+    }
+
+    public init(sampleRate: Double, delay: Double = 0, tilt: Bool = false) {
         self.sampleRate = sampleRate
+        self.tilt = tilt
+        split = Float(1 - exp(-2 * .pi * AutoGain.tiltSplitHz / sampleRate))
         bucketFrames = Int(sampleRate * 0.1)
         loudHistory = UnsafeMutablePointer.allocate(capacity: loudBuckets)
         loudHistory.initialize(repeating: -.infinity, count: loudBuckets)
@@ -66,10 +81,23 @@ public final class AutoGain {
         // 上げ幅の制限には含めず、一瞬の物音で下げても戻りは速い
         gainDB = held(min(allowed, max(reference + headroom - meter.latest, maxCut)), frameCount: frameCount)
 
-        let target = Float(pow(10, gainDB / 20))
+        let bands = tilt ? AutoGain.tiltGains(gainDB) : (low: gainDB, high: gainDB)
+        let target = Float(pow(10, bands.low / 20))
+        let targetHigh = Float(pow(10, bands.high / 20))
         let step = (target - applied) / Float(frameCount)
+        let highStep = (targetHigh - appliedHigh) / Float(frameCount)
         for f in 0..<frameCount {
-            let gain = applied + step * Float(f + 1)
+            var gain = applied + step * Float(f + 1)
+            if tilt {
+                // 帯域ごとのゲインを先に掛け、上限抑えは掛けた後のピークで判定する
+                let high = appliedHigh + highStep * Float(f + 1)
+                let l = output[f * 2], r = output[f * 2 + 1]
+                lowL += split * (l - lowL)
+                lowR += split * (r - lowR)
+                output[f * 2] = gain * lowL + high * (l - lowL)
+                output[f * 2 + 1] = gain * lowR + high * (r - lowR)
+                gain = 1
+            }
             let peak = max(abs(output[f * 2]), abs(output[f * 2 + 1])) * gain
             // ponytail: 先読みなしの瞬時リミッタ。歪みが気になれば先読みを足す
             limiter += (1 - limiter) * release
@@ -78,6 +106,7 @@ public final class AutoGain {
             output[f * 2 + 1] *= gain * limiter
         }
         applied = target
+        appliedHigh = targetHigh
     }
 
     private func wanted() -> Double {
